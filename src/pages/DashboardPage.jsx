@@ -24,23 +24,21 @@ const DashboardPage = () => {
   }
 
   return (
-    <div className="h-screen flex flex-col bg-gray-100 dark:bg-gray-900">
-      <header className="bg-white dark:bg-gray-800 shadow-sm z-10 border-b dark:border-gray-700">
-        <div className="max-w-full mx-auto py-4 px-4 sm:px-6 lg:px-8 flex justify-between items-center">
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Notes</h1>
-          <div className="flex items-center">
-            {user && <p className="mr-4 text-sm text-gray-600 dark:text-gray-300">{user().email}</p>}
+    <div className="dashboard">
+      <header className="header">
+        <div className="nav">
+          <div className="brand">
+            <div className="brand-badge">N</div>
+            <div className="brand-name">Notes</div>
+          </div>
+          <div className="nav-actions">
+            {user && <p className="user-email">{user().email}</p>}
             <ThemeToggleButton />
-            <button
-              onClick={handleLogout}
-              className="ml-4 bg-red-500 hover:bg-red-600 text-white font-bold py-2 px-4 rounded text-sm"
-            >
-              Logout
-            </button>
+            <button onClick={handleLogout} className="btn btn-danger">Logout</button>
           </div>
         </div>
       </header>
-      <div className="flex-grow flex overflow-hidden">
+      <div className="workspace">
         <NoteList onSelectNote={setSelectedNote} />
         <NoteEditor selectedNote={selectedNote} onSave={handleSaveNote} />
       </div>

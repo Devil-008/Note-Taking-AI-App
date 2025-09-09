@@ -14,22 +14,22 @@ const TagFilter = () => {
   }
 
   return (
-    <div className="mb-4">
-        <h4 className="font-bold mb-2 text-gray-700 dark:text-gray-300">Filter by Tag:</h4>
-        <div className="flex flex-wrap gap-2">
-        {uniqueTags.map(tag => (
+    <div className="tag-filter">
+      <h4 className="tag-filter-title">Filter by Tag:</h4>
+      <div className="tag-row">
+        {uniqueTags.map(tag => {
+          const active = selectedTag === tag || (tag === 'All' && !selectedTag);
+          return (
             <button
-            key={tag}
-            onClick={() => setSelectedTag(tag === 'All' ? null : tag)}
-            className={`px-3 py-1 rounded-full text-sm ${ 
-                selectedTag === tag || (tag === 'All' && !selectedTag)
-                ? 'bg-blue-500 text-white' 
-                : 'bg-gray-200 dark:bg-gray-600 text-gray-600 dark:text-gray-300'
-            }`}>
-            {tag}
+              key={tag}
+              onClick={() => setSelectedTag(tag === 'All' ? null : tag)}
+              className={`tag ${active ? 'active' : ''}`}
+            >
+              {tag}
             </button>
-        ))}
-        </div>
+          );
+        })}
+      </div>
     </div>
   );
 };

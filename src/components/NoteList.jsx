@@ -25,53 +25,52 @@ const NoteList = ({ onSelectNote }) => {
   }, [notes, searchTerm, selectedTag]);
 
   if (loading) {
-    return <div className="p-4 text-gray-500 dark:text-gray-400">Loading notes...</div>;
+    return <div className="sidebar"><div className="sidebar-header">Loading notes...</div></div>;
   }
 
   return (
-    <div className="w-1/3 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 flex flex-col">
-      <div className="p-4 border-b border-gray-200 dark:border-gray-700">
-        <button 
-          className="w-full bg-blue-500 text-white py-2 px-4 rounded hover:bg-blue-600 dark:bg-blue-600 dark:hover:bg-blue-700 mb-4"
-          onClick={() => onSelectNote(null)} // null indicates a new note
-        >
-          New Note
-        </button>
+    <div className="sidebar">
+      <div className="sidebar-header">
+        <button className="btn-gradient" onClick={() => onSelectNote(null)}>New Note</button>
         <SearchBar />
         <TagFilter />
       </div>
-      <ul className="overflow-y-auto flex-grow">
-        {filteredNotes.map((note) => (
-          <li
-            key={note.id}
-            className="p-4 border-b border-gray-200 dark:border-gray-700 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700"
-            onClick={() => onSelectNote(note)}
-          >
-            <h3 className="font-bold text-lg truncate text-gray-800 dark:text-gray-200">{note.title || 'Untitled Note'}</h3>
-            <p className="text-sm text-gray-500 dark:text-gray-400 truncate">{note.content ? new DOMParser().parseFromString(note.content, 'text/html').body.textContent : 'No content'}</p>
-            <div className="flex items-center justify-between mt-2">
-                <div className="flex items-center space-x-2 overflow-hidden">
-                    {(note.tags || []).map(tag => (
-                        <span key={tag} className="px-2 py-1 bg-gray-200 dark:bg-gray-600 text-gray-600 dark:text-gray-300 rounded-full text-xs whitespace-nowrap">
-                            {tag}
-                        </span>
-                    ))}
+      <div className="sidebar-body">
+        <ul className="note-list">
+          {filteredNotes.map((note) => (
+            <li
+              key={note.id}
+              className="note-item sticky-note"
+              style={{ background: note.color || '#ffffff' }}
+              onClick={() => onSelectNote(note)}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span className="swatch" style={{ width: 14, height: 14, borderRadius: 4, backgroundColor: note.color || '#ffffff' }} title="Note color" />
+                <h3 className="note-title" style={{ margin: 0 }}>{note.title || 'Untitled Note'}</h3>
+              </div>
+              <p className="note-snippet" title={(note.content ? new DOMParser().parseFromString(note.content, 'text/html').body.textContent : 'No content')}>{note.content ? new DOMParser().parseFromString(note.content, 'text/html').body.textContent : 'No content'}</p>
+              <div className="note-meta">
+                <div className="tag-row" style={{ overflow: 'hidden' }}>
+                  {(note.tags || []).map(tag => (
+                    <span key={tag} className="chip">{tag}</span>
+                  ))}
                 </div>
-                <button 
-                    onClick={(e) => { 
-                        e.stopPropagation(); 
-                        if(window.confirm('Are you sure you want to delete this note?')){
-                            deleteNote(note.id); 
-                        }
-                    }}
-                    className="text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-500 text-xs ml-2"
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (window.confirm('Are you sure you want to delete this note?')) {
+                      deleteNote(note.id);
+                    }
+                  }}
+                  className="danger-link"
                 >
-                    Delete
+                  Delete
                 </button>
-            </div>
-          </li>
-        ))}
-      </ul>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   );
 };

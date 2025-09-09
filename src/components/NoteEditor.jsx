@@ -8,6 +8,8 @@ const NoteEditor = ({ selectedNote, onSave }) => {
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [tags, setTags] = useState('');
+  const [noteColor, setNoteColor] = useState('#ffffff');
+  const [mirrorMode, setMirrorMode] = useState(false);
   const editorRef = useRef(null);
   const isInitialLoadRef = useRef(true);
 
@@ -30,10 +32,12 @@ const NoteEditor = ({ selectedNote, onSave }) => {
       setTitle(selectedNote.title || '');
       setContent(selectedNote.content || '');
       setTags((selectedNote.tags || []).join(', '));
+      setNoteColor(selectedNote.color || '#ffffff');
     } else {
       setTitle('New Note Title');
       setContent('');
       setTags('');
+      setNoteColor('#ffffff');
     }
   }, [selectedNote]);
 
@@ -44,13 +48,14 @@ const NoteEditor = ({ selectedNote, onSave }) => {
       isInitialLoadRef.current = false;
       return;
     }
-    if (selectedNote && selectedNote.id) {
+  if (selectedNote && selectedNote.id) {
         const tagsArray = debouncedTags.split(',').map(tag => tag.trim()).filter(tag => tag !== '');
-        updateNote(selectedNote.id, { 
-            title: debouncedTitle, 
-            content: debouncedContent, 
-            tags: tagsArray 
-        });
+    updateNote(selectedNote.id, { 
+      title: debouncedTitle, 
+      content: debouncedContent, 
+      tags: tagsArray,
+      color: noteColor,
+    });
     }
   }, [debouncedTitle, debouncedContent, debouncedTags, selectedNote, updateNote]);
 
@@ -63,7 +68,7 @@ const NoteEditor = ({ selectedNote, onSave }) => {
 
   const handleCreateNote = async () => {
     const tagsArray = tags.split(',').map(tag => tag.trim()).filter(tag => tag !== '');
-    await createNote(title, content, tagsArray);
+    await createNote(title, content, tagsArray, noteColor);
     onSave(); // To reset the view
   };
 
@@ -72,50 +77,183 @@ const NoteEditor = ({ selectedNote, onSave }) => {
     editorRef.current.focus();
   }
 
+  useEffect(() => {
+    try { document.execCommand('styleWithCSS', false, true); } catch (e) { /* ignore */ }
+  }, []);
+
+  const applyTextColor = (color) => {
+    editorRef.current && editorRef.current.focus();
+    document.execCommand('foreColor', false, color);
+  };
+
+  const applyHighlight = (color) => {
+    editorRef.current && editorRef.current.focus();
+    // Try hiliteColor first; fallback to backColor
+    const ok = document.execCommand('hiliteColor', false, color);
+    if (!ok) document.execCommand('backColor', false, color);
+  };
+
+  const applyFontSize = (size) => {
+    editorRef.current && editorRef.current.focus();
+    document.execCommand('fontSize', false, String(size)); // 1-7
+  };
+
+  // Mirror typing helpers
+  const setCaretToStart = (el) => {
+    if (!el) return;
+    const selection = window.getSelection();
+    if (!selection) return;
+    const range = document.createRange();
+    // Find first text node
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null);
+    const firstText = walker.nextNode();
+    if (firstText) {
+      range.setStart(firstText, 0);
+    } else {
+      range.setStart(el, 0);
+    }
+    range.collapse(true);
+    selection.removeAllRanges();
+    selection.addRange(range);
+  };
+
+  const deleteFirstChar = (el) => {
+    if (!el) return;
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null);
+    let node = walker.nextNode();
+    while (node) {
+      if (node.nodeValue && node.nodeValue.length > 0) {
+        node.nodeValue = node.nodeValue.substring(1);
+        break;
+      }
+      node = walker.nextNode();
+    }
+    // Sync state with DOM
+    setContent(el.innerHTML);
+    // Keep caret pinned at start
+    setCaretToStart(el);
+  };
+
+  const setCaretToEnd = (el) => {
+    if (!el) return;
+    const selection = window.getSelection();
+    if (!selection) return;
+    const range = document.createRange();
+    // Find last text node
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null);
+    let lastText = null;
+    let node;
+    while ((node = walker.nextNode())) {
+      if (node.nodeValue !== null) lastText = node;
+    }
+    if (lastText) {
+      range.setStart(lastText, lastText.nodeValue.length);
+    } else {
+      range.selectNodeContents(el);
+    }
+    range.collapse(false);
+    selection.removeAllRanges();
+    selection.addRange(range);
+  };
+
+  useEffect(() => {
+    // When mirror mode is turned off, ensure caret goes to the end and typing flows rightwards
+    if (!mirrorMode && editorRef.current) {
+      requestAnimationFrame(() => setCaretToEnd(editorRef.current));
+    }
+  }, [mirrorMode]);
+
   return (
-    <div className="w-2/3 p-6 bg-gray-50 dark:bg-gray-900 flex flex-col text-gray-900 dark:text-gray-100">
-      <div className="flex justify-between items-center mb-4">
-        <div className="flex items-center">
-            <button onClick={() => applyFormat('bold')} className="font-bold py-1 px-3 mr-2 border rounded dark:border-gray-600 dark:hover:bg-gray-700">B</button>
-            <button onClick={() => applyFormat('italic')} className="italic py-1 px-3 mr-2 border rounded dark:border-gray-600 dark:hover:bg-gray-700">I</button>
-            <button onClick={() => applyFormat('underline')} className="underline py-1 px-3 mr-2 border rounded dark:border-gray-600 dark:hover:bg-gray-700">U</button>
-            {hasRecognitionSupport && (
-                <button 
-                    onClick={isListening ? stopListening : startListening}
-                    className={`py-1 px-3 ml-4 border rounded dark:border-gray-600 ${isListening ? 'bg-red-500 text-white' : 'dark:hover:bg-gray-700'}`}>
-                    {isListening ? 'Stop Recording' : 'Start Recording'}
-                </button>
-            )}
+    <div className="editor" style={{ background: noteColor }}>
+      <div className="toolbar">
+        <div className="tool-group">
+          <button onClick={() => applyFormat('bold')} className="tool-btn"><strong>B</strong></button>
+          <button onClick={() => applyFormat('italic')} className="tool-btn"><em>I</em></button>
+          <button onClick={() => applyFormat('underline')} className="tool-btn"><u>U</u></button>
+
+          <button onClick={() => setMirrorMode(v => !v)} className={`tool-btn ${mirrorMode ? 'active' : ''}`} title="Mirror typing">
+            Mirror
+          </button>
+
+          <select className="tool-select" defaultValue="3" onChange={(e) => applyFontSize(e.target.value)} aria-label="Font size">
+            <option value="2">Small</option>
+            <option value="3">Normal</option>
+            <option value="4">Large</option>
+            <option value="5">Title</option>
+            <option value="6">Display</option>
+          </select>
+
+          <div className="swatches" aria-label="Text color">
+            {['#111827','#334155','#ef4444','#22c55e','#3b82f6','#a855f7','#f59e0b'].map(c => (
+              <button key={c} className="swatch" style={{ backgroundColor: c }} title={`Text ${c}`} onClick={() => applyTextColor(c)} />
+            ))}
+          </div>
+          <div className="swatches" aria-label="Highlight color">
+            {['#fff59d','#bbf7d0','#bfdbfe','#fde68a','#fecaca','#e9d5ff'].map(c => (
+              <button key={c} className="swatch" style={{ backgroundColor: c }} title={`Highlight ${c}`} onClick={() => applyHighlight(c)} />
+            ))}
+          </div>
+
+          <div className="swatches" aria-label="Note background">
+            {['#ffffff','#fafaf9','#f1f5f9','#fef9c3','#ecfccb','#e0f2fe','#fae8ff'].map(c => (
+              <button
+                key={c}
+                className="swatch"
+                style={{ backgroundColor: c }}
+                title={`Note color ${c}`}
+                onClick={() => setNoteColor(c)}
+              />
+            ))}
+          </div>
+
+          {hasRecognitionSupport && (
+            <button
+              onClick={isListening ? stopListening : startListening}
+              className={`tool-btn record-btn ${isListening ? 'is-recording' : ''}`}
+            >
+              {isListening ? 'Stop Recording' : 'Start Recording'}
+            </button>
+          )}
         </div>
         {!selectedNote && (
-            <button 
-              onClick={handleCreateNote}
-              className="bg-green-500 text-white py-2 px-6 rounded hover:bg-green-600 dark:bg-green-600 dark:hover:bg-green-700"
-            >
-              Create Note
-            </button>
+          <button onClick={handleCreateNote} className="btn-gradient">Create Note</button>
         )}
       </div>
       <input
         type="text"
         value={title}
         onChange={(e) => setTitle(e.target.value)}
-        className="text-2xl font-bold p-2 border-b-2 border-gray-200 dark:border-gray-700 focus:outline-none focus:border-blue-500 mb-4 bg-transparent"
+        className="editor-title"
         placeholder="Note Title"
       />
       <input
         type="text"
         value={tags}
         onChange={(e) => setTags(e.target.value)}
-        className="text-sm p-2 border-b border-gray-200 dark:border-gray-700 focus:outline-none focus:border-blue-500 mb-4 bg-transparent"
+        className="editor-tags"
         placeholder="Tags (comma, separated)"
       />
       <div
         ref={editorRef}
         contentEditable
+        dir="ltr"
         suppressContentEditableWarning
-        onInput={(e) => setContent(e.currentTarget.innerHTML)}
-        className="flex-grow p-4 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 overflow-y-auto dark:border-gray-700 dark:bg-gray-800"
+        onBeforeInput={(e) => { if (mirrorMode) requestAnimationFrame(() => setCaretToStart(editorRef.current)); }}
+        onKeyDown={(e) => {
+          if (!mirrorMode) return;
+          if (e.key === 'Backspace') {
+            e.preventDefault();
+            deleteFirstChar(editorRef.current);
+          }
+        }}
+        onInput={(e) => {
+          if (mirrorMode) {
+            // Ensure caret remains at start after input
+            requestAnimationFrame(() => setCaretToStart(editorRef.current));
+          }
+          setContent(e.currentTarget.innerHTML);
+        }}
+        className="editor-content"
         dangerouslySetInnerHTML={{ __html: content }}
       />
     </div>

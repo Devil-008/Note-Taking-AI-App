@@ -45,13 +45,13 @@ const useNotesStore = create((set, get) => ({
     set({ notes, loading: false });
   },
 
-  createNote: async (title, content, tags) => {
+  createNote: async (title, content, tags, color) => {
     const user = useAuthStore.getState().user();
     if (!user) return;
 
     const { data: newNote, error } = await supabase
       .from('notes')
-      .insert([{ title, content, tags, user_id: user.id }])
+      .insert([{ title, content, tags, color, user_id: user.id }])
       .select();
 
     if (error) {
